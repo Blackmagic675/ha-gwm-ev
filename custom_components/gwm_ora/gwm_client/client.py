@@ -30,6 +30,7 @@ from .anz_auth import (
 from .anz_auth import authenticate_anz as _run_anz_authentication
 from .anz_auth import refresh_current_anz_session as _run_current_anz_session_refresh
 from .anz_auth import refresh_legacy_anz_session as _run_legacy_anz_session_refresh
+from .apac_controls import overseas_control_instructions
 from .charging import (
     ChargingPlanCommand,
     ChargingPlanInfo,
@@ -41,6 +42,7 @@ from .commands import (
     CloseWindowsCommand,
     DoorLockCommand,
     FrontDefrosterCommand,
+    OverseasControlCommand,
     RemoteCommandAcceptance,
     RemoteCommandResultItem,
     parse_remote_command_results,
@@ -1099,6 +1101,28 @@ class GwmClient:
             timeout=timeout,
         )
 
+    async def send_overseas_control_command(
+        self,
+        command: OverseasControlCommand,
+        *,
+        security_password_hash: str,
+        timeout: float | None = None,
+    ) -> RemoteCommandAcceptance:
+        """Send one allowlisted extended T5 control (horn, tailgate, seats...)."""
+
+        if type(command) is not OverseasControlCommand:
+            raise GwmConfigurationError(operation="send_overseas_control_command")
+        instruction, parameters = overseas_control_instructions(
+            command.action, driver_right=command.driver_right
+        )
+        return await self._send_overseas_remote_command(
+            operation="send_overseas_control_command",
+            command=command,
+            security_password_hash=security_password_hash,
+            instructions={instruction: parameters},
+            timeout=timeout,
+        )
+
     async def _send_overseas_remote_command(
         self,
         *,
@@ -1108,6 +1132,7 @@ class GwmClient:
             | CloseWindowsCommand
             | DoorLockCommand
             | FrontDefrosterCommand
+            | OverseasControlCommand
         ),
         security_password_hash: str,
         instructions: Mapping[str, object],

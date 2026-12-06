@@ -73,6 +73,18 @@ async def async_setup_entry(
                 vin,
             ),
         ]
+        if entry.runtime_data.coordinator.region == "aus":
+            # ANZ shares the T5 control contract; rear defrost is a switch here.
+            entities.extend(
+                GwmApacControlButton(entry.runtime_data.api, entry.runtime_data.coordinator, vin, action, translation_key)
+                for action, translation_key in (
+                    ("tailgate_open", "open_tailgate"), ("tailgate_close", "close_tailgate"),
+                    ("charge_now", "apac_charge_start"), ("charge_off", "apac_charge_stop"),
+                    ("horn", "sound_horn"), ("flash_lights", "flash_lights"), ("horn_and_lights", "horn_and_lights"),
+                    ("remote_start", "remote_start"), ("remote_stop", "remote_stop"),
+                    ("sunroof_close", "close_sunroof"),
+                )
+            )
         if entry.runtime_data.coordinator.region == "ap" and str(vehicle.get("platform") or "").strip().casefold() in {"beantech", "navinfo"}:
             entities.extend(
                 GwmApacControlButton(entry.runtime_data.api, entry.runtime_data.coordinator, vin, action, translation_key)
@@ -170,7 +182,7 @@ class GwmApacControlButton(GwmEntity, ButtonEntity):
         super().__init__(coordinator, vin)
         self._api = api
         self._action = action
-        if action in {"horn", "flash_lights", "horn_and_lights", "sunroof_close", "defrost_back_start", "defrost_back_stop"}:
+        if coordinator.region != "aus" and action in {"horn", "flash_lights", "horn_and_lights", "sunroof_close", "defrost_back_start", "defrost_back_stop"}:
             self._attr_entity_registry_enabled_default = False
         self._attr_translation_key = translation_key
         self._attr_unique_id = f"{vin}_{action}"

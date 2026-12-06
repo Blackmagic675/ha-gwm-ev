@@ -57,7 +57,8 @@ async def async_setup_entry(
     """Register charging and appointment selectors for China BeanTech vehicles."""
     def selectors(vehicle):
         """Add APAC seat levels without altering China charging selectors."""
-        if entry.runtime_data.coordinator.region == "ap" and str(vehicle.get("platform") or "").strip().casefold() == "beantech":
+        region = entry.runtime_data.coordinator.region
+        if region == "aus" or region == "ap" and str(vehicle.get("platform") or "").strip().casefold() == "beantech":
             return tuple(
                 GwmApacSeatLevelSelect(entry.runtime_data.api, entry.runtime_data.coordinator, vehicle["vin"], state, prefix)
                 for state, prefix in (

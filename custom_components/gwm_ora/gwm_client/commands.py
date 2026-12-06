@@ -196,6 +196,25 @@ class CabinCleanCommand:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class OverseasControlCommand:
+    """One allowlisted extended ANZ/EU T5 control (horn, tailgate, seats...)."""
+
+    identifier: VehicleIdentifier = field(repr=False)
+    action: str
+    driver_right: bool | None = None
+
+    def __post_init__(self) -> None:
+        from .apac_controls import overseas_control_instructions
+
+        if type(self.identifier) is not VehicleIdentifier or self.driver_right not in (None, True, False):
+            raise ValueError("overseas_control_command_invalid")
+        try:
+            overseas_control_instructions(self.action, driver_right=self.driver_right)
+        except ValueError:
+            raise ValueError("overseas_control_command_invalid") from None
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class ChinaVehicleControlCommand:
     """One platform-filtered mainland-China vehicle-control operation."""
 
@@ -279,6 +298,7 @@ def validate_overseas_command_inputs(
         | CloseWindowsCommand
         | DoorLockCommand
         | FrontDefrosterCommand
+        | OverseasControlCommand
     ),
     *,
     security_password_hash: str,
@@ -295,6 +315,7 @@ def validate_overseas_command_inputs(
             CloseWindowsCommand,
             DoorLockCommand,
             FrontDefrosterCommand,
+            OverseasControlCommand,
         }
         or type(region) is not Region
         or region not in {Region.EU, Region.ANZ, Region.RUSSIA}
@@ -436,6 +457,7 @@ __all__ = [
     "DoorLockCommand",
     "FrontDefrosterCommand",
     "NAVINFO_CHINA_VEHICLE_CONTROL_ACTIONS",
+    "OverseasControlCommand",
     "RemoteCommandAcceptance",
     "RemoteCommandResult",
     "RemoteCommandResultItem",

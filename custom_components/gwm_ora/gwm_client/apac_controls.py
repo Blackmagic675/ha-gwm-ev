@@ -60,6 +60,47 @@ def control_payload(
         or re.fullmatch(r"[0-9a-f]{32}1234", sequence_number) is None
     ):
         raise ValueError("apac_control_invalid")
+    instruction, parameters = control_instructions(action, driver_right=driver_right)
+    return {
+        "instructions": {instruction: parameters},
+        "remoteType": "0",
+        "securityPassword": security_password_hash,
+        "seqNo": sequence_number,
+        "type": 2,
+        "vin": identifier.value,
+    }
+
+
+# ANZ/EU T5 actions that differ from the APAC contract. The overseas app uses
+# seconds for defrost run time (see the validated front-defroster command).
+_OVERSEAS_OVERRIDES: Mapping[str, tuple[str, dict[str, object]]] = MappingProxyType({
+    "defrost_back_start": ("0x0B", {"defrost": {"defrostBack": 1, "operationTime": "900", "switchOrder": "1"}}),
+    "defrost_back_stop": ("0x0B", {"defrost": {"defrostBack": 0, "operationTime": "0", "switchOrder": "1"}}),
+})
+OVERSEAS_CONTROL_ACTIONS: frozenset[str] = frozenset(
+    (set(_ACTIONS) | _SEAT_ACTIONS)
+    - {"lock", "unlock", "close_windows", "defrost_front_start", "defrost_front_stop", "cabin_clean"}
+)
+
+
+def overseas_control_instructions(action: str, *, driver_right: bool | None = None) -> tuple[str, dict[str, object]]:
+    """Return the T5 instruction for an extended ANZ/EU control."""
+    if not isinstance(action, str) or action not in OVERSEAS_CONTROL_ACTIONS:
+        raise ValueError("overseas_control_invalid")
+    if action in _OVERSEAS_OVERRIDES:
+        instruction, parameters = _OVERSEAS_OVERRIDES[action]
+        return instruction, deepcopy(parameters)
+    return control_instructions(action, driver_right=driver_right)
+
+
+def control_instructions(action: str, *, driver_right: bool | None = None) -> tuple[str, dict[str, object]]:
+    """Return one allowlisted T5 instruction family and its parameters."""
+    if (
+        not isinstance(action, str)
+        or action not in _ACTIONS and action not in _SEAT_ACTIONS
+        or action in _SEAT_ACTIONS and type(driver_right) is not bool
+    ):
+        raise ValueError("apac_control_invalid")
     parameters: dict[str, object]
     if action in _SEAT_ACTIONS:
         stopping = "stop" in action
@@ -70,17 +111,9 @@ def control_payload(
             passenger = "passenger" in action
             right = driver_right != passenger
             seat["rightFront" if right else "leftFront"] = action[-1] if "_level_" in action else "3"
-        instruction, parameters = "0x0A", {"seat": seat}
-    else:
-        instruction, parameters = _ACTIONS[action]
-    return {
-        "instructions": {instruction: deepcopy(parameters)},
-        "remoteType": "0",
-        "securityPassword": security_password_hash,
-        "seqNo": sequence_number,
-        "type": 2,
-        "vin": identifier.value,
-    }
+        return "0x0A", {"seat": seat}
+    instruction, parameters = _ACTIONS[action]
+    return instruction, deepcopy(parameters)
 
 
 def validate_control_payload(body: object, identifier: str) -> None:

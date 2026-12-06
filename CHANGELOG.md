@@ -8,6 +8,11 @@ This project follows semantic versioning. The Marketplace installs GWM from publ
 
 ## [Unreleased]
 
+### Australia and New Zealand (ANZ)
+
+- **Added** the extended T5 vehicle controls already used in Asia-Pacific, behind **Enable remote commands** and the security PIN: horn, flash lights, horn and lights, tailgate open and close, remote start and stop, close sunroof, rear defrost, steering-wheel heating, and driver and passenger seat heating and ventilation (switches plus level 1–3 selectors). Start and stop charging buttons also require **Charging control**.
+- **Note** ANZ payloads reuse the Asia-Pacific contract except rear defrost, which follows the validated ANZ front-defroster shape (900-second run time). Seat and steering-wheel run times still need live ANZ confirmation.
+
 ## [0.21.1] - 2026-12-05
 
 ### Europe

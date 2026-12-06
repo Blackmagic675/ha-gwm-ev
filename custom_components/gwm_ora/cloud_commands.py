@@ -19,7 +19,7 @@ from .cloud_storage import (
     async_finish_apac_state_save,
     async_finish_cloud_state_save,
 )
-from .const import REGION_APAC, REGION_BR
+from .const import REGION_ANZ, REGION_APAC, REGION_BR
 from .errors import GwmCommandError, GwmCommandForbidden
 from .gwm_client import (
     DEFAULT_OPERATION_TIME_MINUTES,
@@ -43,7 +43,7 @@ from .gwm_client import (
     select_remote_command_result,
     valid_temperature,
 )
-from .gwm_client.apac_controls import control_remote_type
+from .gwm_client.apac_controls import OVERSEAS_CONTROL_ACTIONS, control_remote_type
 from .gwm_client.apac_dispatch import ApacCommandDispatch, track_apac_dispatch
 from .gwm_client.commands import (
     BEANTECH_BATTERY_HEAT_ACTIONS,
@@ -383,6 +383,8 @@ class GwmCommandApi:
     async def async_apac_control(self, vin: str, action: str) -> dict[str, object]:
         """Validate, send and journal an explicitly approved APAC operation."""
         names = _APAC_CONTROL_NAMES
+        if self._cloud.region == REGION_ANZ:
+            return await self._async_anz_control(vin, action)
         if self._cloud.region != REGION_APAC or not isinstance(action, str) or action not in names or not self._security_pin:
             raise GwmCommandForbidden("GWM vehicle control is unavailable")
         allowed = self._apac_charging_enabled if action in {"charge_now", "charge_off"} else self._apac_remote_enabled
@@ -393,6 +395,20 @@ class GwmCommandApi:
             identifier, names[action],
             lambda: self._cloud.async_send_apac_control(identifier, action, security_password_hash=_security_password_hash(self._security_pin)),
         )
+
+    async def _async_anz_control(self, vin: str, action: str) -> dict[str, object]:
+        """Validate, send and journal one extended ANZ control (same T5 contract as APAC)."""
+        names = _APAC_CONTROL_NAMES
+        if not isinstance(action, str) or action not in names or action not in OVERSEAS_CONTROL_ACTIONS:
+            raise GwmCommandForbidden("GWM vehicle control is unavailable")
+        self._ensure_available()
+        if action in {"charge_now", "charge_off"} and not self._charging_enabled:
+            raise GwmCommandForbidden("Starting or stopping charging requires the charging-control option")
+        identifier = _vehicle_identifier(vin, command_name=names[action])
+        acceptance = await self._cloud.async_send_apac_control(
+            identifier, action, security_password_hash=_security_password_hash(self._security_pin),
+        )
+        return await self._record_acceptance(identifier, names[action], acceptance.command_id)
 
     async def async_close_windows(self, vin: str) -> dict[str, object]:
         """Validate, send, and journal one close-all-windows request."""
@@ -1218,7 +1234,7 @@ def _vehicle_identifier(vin: object, *, command_name: str) -> VehicleIdentifier:
 
 def _expected_remote_type(command_name: str, *, region: str | None = None) -> str:
     """Resolve APAC command families separately from existing regional journals."""
-    if region == REGION_APAC:
+    if region in {REGION_APAC, REGION_ANZ}:
         action = next((action for action, name in _APAC_CONTROL_NAMES.items() if name == command_name), None)
         if action is not None:
             return control_remote_type(action)

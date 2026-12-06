@@ -126,7 +126,7 @@ async def async_setup_entry(
         if coordinator.region == "br":
             # Read-only region: the scheduled-charging switch is the only switch.
             return existing
-        if coordinator.region == "ap" and str(vehicle.get("platform") or "").strip().casefold() == "beantech":
+        if coordinator.region == "aus" or coordinator.region == "ap" and str(vehicle.get("platform") or "").strip().casefold() == "beantech":
             specs = (
                 ("seat_heating_start", "seat_heating_stop", "front_driver_seat_heater_level", "seat_heating"),
                 ("seat_heating_start_passenger", "seat_heating_stop_passenger", "front_passenger_seat_heater_level", "seat_heating_passenger"),
@@ -134,6 +134,8 @@ async def async_setup_entry(
                 ("seat_ventilation_start_passenger", "seat_ventilation_stop_passenger", "front_passenger_seat_vent_level", "seat_ventilation_passenger"),
                 ("steering_wheel_heating", "steering_wheel_heatless", "steering_wheel_heater_active", "steering_wheel_heating"),
             )
+            if coordinator.region == "aus":
+                specs += (("defrost_back_start", "defrost_back_stop", "rear_defroster", "defrost_back"),)
             return existing + [GwmFrontDefrosterSwitch(api, coordinator, vin)] + [
                 GwmRemoteControlSwitch(api, coordinator, vin, turn_on_action=on, turn_off_action=off, state_key=state, translation_key=key)
                 for on, off, state, key in specs
@@ -379,7 +381,7 @@ class GwmRemoteControlSwitch(GwmEntity, SwitchEntity):
     @property
     def available(self) -> bool:
         """Require regional consent and a usable mapping for APAC seat controls."""
-        if self.coordinator.region == "ap":
+        if self.coordinator.region in {"ap", "aus"}:
             capabilities = (self.vehicle or {}).get("capabilities") or {}
             capability = "apac_seat_controls" if self._turn_on_action.startswith("seat_") else "apac_remote_controls"
             return super().available and capabilities.get(capability) is True
@@ -391,12 +393,12 @@ class GwmRemoteControlSwitch(GwmEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Send and track one regional control without optimistic state changes."""
-        call = self._api.async_apac_control(self.vin, self._turn_on_action) if self.coordinator.region == "ap" else self._api.async_vehicle_control(self.vin, self._turn_on_action)
+        call = self._api.async_apac_control(self.vin, self._turn_on_action) if self.coordinator.region in {"ap", "aus"} else self._api.async_vehicle_control(self.vin, self._turn_on_action)
         command = await async_call_gwm_api(call)
         self.coordinator.async_track_command(command)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Send and track the paired regional stop action."""
-        call = self._api.async_apac_control(self.vin, self._turn_off_action) if self.coordinator.region == "ap" else self._api.async_vehicle_control(self.vin, self._turn_off_action)
+        call = self._api.async_apac_control(self.vin, self._turn_off_action) if self.coordinator.region in {"ap", "aus"} else self._api.async_vehicle_control(self.vin, self._turn_off_action)
         command = await async_call_gwm_api(call)
         self.coordinator.async_track_command(command)

@@ -67,6 +67,7 @@ from .gwm_client import (
     EuAuthState,
     EuCredentials,
     FrontDefrosterCommand,
+    OverseasControlCommand,
     GwmApiError,
     GwmAuthenticationError,
     GwmClient,
@@ -196,6 +197,13 @@ class _OverseasReadClient(Protocol):
     async def send_cabin_clean_command(
         self,
         command: CabinCleanCommand,
+        *,
+        security_password_hash: str,
+    ) -> RemoteCommandAcceptance: ...
+
+    async def send_overseas_control_command(
+        self,
+        command: OverseasControlCommand,
         *,
         security_password_hash: str,
     ) -> RemoteCommandAcceptance: ...
@@ -589,8 +597,16 @@ class GwmCloudClient:
         self._climate_commands_enabled = (
             False if read_only else apac_climate_enabled if region == REGION_APAC else climate_commands_enabled
         )
-        self._apac_remote_enabled = apac_remote_enabled and region == REGION_APAC
-        self._apac_charging_enabled = apac_charging_enabled and region == REGION_APAC
+        # ANZ uses the same T5 control contract as APAC for the extended controls
+        # (horn, tailgate, seats...), gated by the normal remote-command opt-in.
+        self._apac_remote_enabled = (
+            apac_remote_enabled and region == REGION_APAC
+            or region == REGION_ANZ and lock_window_commands_enabled
+        )
+        self._apac_charging_enabled = (
+            apac_charging_enabled and region == REGION_APAC
+            or region == REGION_ANZ and lock_window_commands_enabled and charging_control_enabled
+        )
         self._lock_window_commands_enabled = (
             False if read_only else apac_remote_enabled if region == REGION_APAC else lock_window_commands_enabled
         )
@@ -865,6 +881,10 @@ class GwmCloudClient:
                     capabilities["apac_seat_controls"] = (
                         self._apac_remote_enabled and platform == "beantech" and vehicle.rudder in {"1", "2"}
                     )
+                elif self.region == REGION_ANZ:
+                    capabilities["apac_remote_controls"] = self._apac_remote_enabled
+                    capabilities["apac_direct_charging"] = self._apac_charging_enabled
+                    capabilities["apac_seat_controls"] = self._apac_remote_enabled
                 capabilities["climate_commands"] = self._climate_commands_enabled and (
                     platform in {"beantech", "navinfo"} if self.region == REGION_APAC
                     else self.region != REGION_CHINA or china_supported
@@ -1064,6 +1084,10 @@ class GwmCloudClient:
             raise GwmRoutePolicyError(operation="send_apac_control")
         is_charging = action in {"charge_now", "charge_off"}
         allowed = self._apac_charging_enabled if is_charging else self._apac_remote_enabled
+        if self.region == REGION_ANZ:
+            return await self._async_send_anz_control(
+                identifier, action, allowed=allowed, security_password_hash=security_password_hash,
+            )
         if (
             self.region != REGION_APAC or not allowed or type(identifier) is not VehicleIdentifier
             or identifier.value not in self._vehicles or type(self._client) is not ApacReadClient
@@ -1086,6 +1110,30 @@ class GwmCloudClient:
             return await self._async_apac_write_once(
                 "send_apac_control", send_control, identifier=identifier,
             )
+
+    async def _async_send_anz_control(
+        self, identifier: VehicleIdentifier, action: str, *, allowed: bool, security_password_hash: str,
+    ) -> RemoteCommandAcceptance:
+        """Send one extended ANZ control over the overseas T5 command route."""
+        operation = "send_overseas_control_command"
+        if not allowed or type(identifier) is not VehicleIdentifier or not isinstance(security_password_hash, str):
+            raise GwmRoutePolicyError(operation=operation)
+        vehicle = self._vehicles.get(identifier.value)
+        if vehicle is None:
+            raise GwmRoutePolicyError(operation=operation)
+        driver_right = None
+        if action.startswith(("seat_heating_", "seat_ventilation_")):
+            # Australia and New Zealand are right-hand drive unless GWM says otherwise.
+            driver_right = vehicle.rudder != "1"
+        try:
+            command = OverseasControlCommand(identifier, action, driver_right)
+        except ValueError:
+            raise GwmRoutePolicyError(operation=operation) from None
+        return await self._async_with_session_renewal(
+            lambda: cast(_OverseasReadClient, self._client).send_overseas_control_command(
+                command, security_password_hash=security_password_hash,
+            )
+        )
 
     def _apac_control_vehicle(
         self, identifier: VehicleIdentifier, *, operation: str, bean_tech_only: bool = False,
