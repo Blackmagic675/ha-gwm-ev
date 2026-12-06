@@ -1069,7 +1069,7 @@ class GwmClient:
                 "0x0B": {
                     "defrost": {
                         "defrostFront": 1 if enabled else 0,
-                        "operationTime": "900" if enabled else "0",
+                        "operationTime": str(command.run_minutes * 60) if enabled else "0",
                         "switchOrder": "1",
                     }
                 }
@@ -1113,7 +1113,7 @@ class GwmClient:
         if type(command) is not OverseasControlCommand:
             raise GwmConfigurationError(operation="send_overseas_control_command")
         instruction, parameters = overseas_control_instructions(
-            command.action, driver_right=command.driver_right
+            command.action, driver_right=command.driver_right, run_minutes=command.run_minutes
         )
         return await self._send_overseas_remote_command(
             operation="send_overseas_control_command",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
+from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode, RestoreNumber
 from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -34,6 +34,10 @@ async def async_setup_entry(
                 entry.runtime_data.coordinator,
                 vehicle["vin"],
             ),
+        ) + tuple(
+            GwmComfortRunTimeNumber(entry.runtime_data.api, entry.runtime_data.coordinator, vehicle["vin"], setting)
+            for setting in ("steering_wheel", "front_defrost", "rear_defrost")
+            if entry.runtime_data.coordinator.region == "aus"
         ) + (
             (GwmChargeSocNumber(
                 entry.runtime_data.api, entry.runtime_data.coordinator, vehicle["vin"]
@@ -128,3 +132,40 @@ class GwmChargeSocNumber(BeanTechChargingEntity, NumberEntity):
             confirmed=lambda: setattr(self, "_confirmed_percent", float(percent)),
             accepted=lambda: setattr(self, "_confirmed_percent", None),
         )
+
+
+class GwmComfortRunTimeNumber(GwmEntity, RestoreNumber):
+    """Run time sent with the next ANZ steering-wheel or defrost command."""
+
+    _attr_device_class = NumberDeviceClass.DURATION
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_mode = NumberMode.SLIDER
+    _attr_native_min_value = 1
+    _attr_native_max_value = 30
+    _attr_native_step = 1
+    _attr_native_unit_of_measurement = UnitOfTime.MINUTES
+
+    def __init__(self, api, coordinator, vin: str, setting: str) -> None:
+        super().__init__(coordinator, vin)
+        self._api = api
+        self._setting = setting
+        self._attr_translation_key = f"{setting}_run_time"
+        self._attr_unique_id = f"{vin}_{setting}_run_time"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_number_data()
+        value = last.native_value if last is not None else None
+        minutes = int(value) if value is not None and float(value).is_integer() and 1 <= value <= 30 else 15
+        self._api.set_control_run_minutes(self.vin, self._setting, minutes)
+
+    @property
+    def native_value(self) -> float | None:
+        value = self._api.control_run_minutes(self.vin, self._setting)
+        return None if value is None else float(value)
+
+    async def async_set_native_value(self, value: float) -> None:
+        if not float(value).is_integer() or not 1 <= value <= 30:
+            raise HomeAssistantError("Choose a run time from 1 to 30 minutes")
+        self._api.set_control_run_minutes(self.vin, self._setting, int(value))
+        self.async_write_ha_state()

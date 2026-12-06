@@ -317,9 +317,13 @@
     },
     "number": {
       "climate_run_time": { "name": "Climate run time" },
-      "charge_soc_limit": { "name": "Charge limit" }
+      "charge_soc_limit": { "name": "Charge limit" },
+      "steering_wheel_run_time": { "name": "Heated steering wheel run time" },
+      "front_defrost_run_time": { "name": "Front demist run time" },
+      "rear_defrost_run_time": { "name": "Rear demist run time" }
     },
     "select": {
+      "remote_start_run_time": { "name": "Remote start run time" },
       "front_driver_seat_heater_level": { "name": "Driver seat heating level" },
       "front_passenger_seat_heater_level": { "name": "Passenger seat heating level" },
       "front_driver_seat_vent_level": { "name": "Driver seat ventilation level" },

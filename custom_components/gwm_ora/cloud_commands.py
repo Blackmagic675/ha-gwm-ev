@@ -43,7 +43,7 @@ from .gwm_client import (
     select_remote_command_result,
     valid_temperature,
 )
-from .gwm_client.apac_controls import OVERSEAS_CONTROL_ACTIONS, control_remote_type
+from .gwm_client.apac_controls import OVERSEAS_CONTROL_ACTIONS, control_remote_type, valid_run_minutes
 from .gwm_client.apac_dispatch import ApacCommandDispatch, track_apac_dispatch
 from .gwm_client.commands import (
     BEANTECH_BATTERY_HEAT_ACTIONS,
@@ -93,6 +93,15 @@ _RUSSIA_RESULT_TIMEOUT = timedelta(seconds=300)
 _LOGGER = logging.getLogger(__name__)
 
 
+# Locally stored ANZ run-time settings and the action each one applies to.
+_RUN_TIME_SETTINGS = {
+    "remote_start": "remote_start",
+    "steering_wheel": "steering_wheel_heating",
+    "rear_defrost": "defrost_back_start",
+    "front_defrost": "front_defrost",
+}
+
+
 class GwmCommandApi:
     """Expose approved GWM writes over the durable command journal."""
 
@@ -112,6 +121,7 @@ class GwmCommandApi:
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         """Bind regional consent, the private journal and per-entry command ownership."""
+        self._control_run_minutes: dict[tuple[str, str], int] = {}
         if (
             type(state_store) is not GwmCloudStateStore
             or type(credentials) is not GwmCloudCredentials
@@ -164,6 +174,23 @@ class GwmCommandApi:
 
     async def async_get_vehicles(self) -> dict[str, object]:
         return self._overlay_climate_defaults(await self._cloud.async_get_vehicle_data())
+
+    def control_run_minutes(self, vehicle_id: str, setting: str) -> int | None:
+        """Return the locally chosen run time for one timed ANZ control."""
+
+        return self._control_run_minutes.get((vehicle_id, setting))
+
+    def set_control_run_minutes(self, vehicle_id: str, setting: str, minutes: int) -> None:
+        """Remember the run time sent with the next timed ANZ control."""
+
+        action = _RUN_TIME_SETTINGS.get(setting)
+        if action == "front_defrost":
+            valid = type(minutes) is int and 1 <= minutes <= 30
+        else:
+            valid = action is not None and minutes is not None and valid_run_minutes(action, minutes)
+        if not valid:
+            raise GwmCommandError("Unsupported run time")
+        self._control_run_minutes[(vehicle_id, setting)] = minutes
 
     def climate_operation_time_minutes(self, vehicle_id: str) -> int | None:
         """Return a successfully saved run time while cloud reads catch up."""
@@ -405,8 +432,11 @@ class GwmCommandApi:
         if action in {"charge_now", "charge_off"} and not self._charging_enabled:
             raise GwmCommandForbidden("Starting or stopping charging requires the charging-control option")
         identifier = _vehicle_identifier(vin, command_name=names[action])
+        setting = next((key for key, timed in _RUN_TIME_SETTINGS.items() if timed == action), None)
+        run_minutes = None if setting is None else self._control_run_minutes.get((vin, setting))
         acceptance = await self._cloud.async_send_apac_control(
             identifier, action, security_password_hash=_security_password_hash(self._security_pin),
+            run_minutes=run_minutes,
         )
         return await self._record_acceptance(identifier, names[action], acceptance.command_id)
 
@@ -455,7 +485,7 @@ class GwmCommandApi:
                 lambda: self._cloud.async_send_front_defroster_command(FrontDefrosterCommand(identifier, enabled), security_password_hash=_security_password_hash(self._security_pin)),
             )
         acceptance = await self._cloud.async_send_front_defroster_command(
-            FrontDefrosterCommand(identifier, enabled),
+            FrontDefrosterCommand(identifier, enabled, self._control_run_minutes.get((vin, "front_defrost"), 15)),
             security_password_hash=_security_password_hash(self._security_pin),
         )
         return await self._record_acceptance(

@@ -12,6 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
 from . import GwmConfigEntry
@@ -19,6 +20,7 @@ from .beantech_charging import BeanTechChargingEntity
 from .entity import GwmEntity, async_call_gwm_api, setup_vehicle_entities, vehicle_value
 from .errors import GwmCommandError
 from .gwm_client import GwmClientError
+from .gwm_client.apac_controls import REMOTE_START_RUN_MINUTES
 
 PARALLEL_UPDATES = 0
 POLLED_READ_INTERVAL = 60.0
@@ -67,6 +69,9 @@ async def async_setup_entry(
                     ("front_driver_seat_vent_level", "seat_ventilation"),
                     ("front_passenger_seat_vent_level", "seat_ventilation_passenger"),
                 )
+            ) + (
+                (GwmRemoteStartRunTimeSelect(entry.runtime_data.api, entry.runtime_data.coordinator, vehicle["vin"]),)
+                if region == "aus" else ()
             )
         return ()
 
@@ -269,3 +274,34 @@ class GwmCabinCleanAppointmentSelect(GwmEntity, SelectEntity):
             self._time_ms = time_ms
             self._last_read_at = time.monotonic()
             self.async_write_ha_state()
+
+
+class GwmRemoteStartRunTimeSelect(GwmEntity, SelectEntity, RestoreEntity):
+    """How long remote start runs, matching the official ANZ app's choices."""
+
+    _attr_translation_key = "remote_start_run_time"
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_options = [str(minutes) for minutes in REMOTE_START_RUN_MINUTES]
+    _attr_unit_of_measurement = "min"
+
+    def __init__(self, api, coordinator, vin: str) -> None:
+        super().__init__(coordinator, vin)
+        self._api = api
+        self._attr_unique_id = f"{vin}_remote_start_run_time"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        value = last.state if last is not None and last.state in self._attr_options else "15"
+        self._api.set_control_run_minutes(self.vin, "remote_start", int(value))
+
+    @property
+    def current_option(self) -> str | None:
+        value = self._api.control_run_minutes(self.vin, "remote_start")
+        return None if value is None else str(value)
+
+    async def async_select_option(self, option: str) -> None:
+        if option not in self._attr_options:
+            raise HomeAssistantError("Choose a supported remote start run time")
+        self._api.set_control_run_minutes(self.vin, "remote_start", int(option))
+        self.async_write_ha_state()

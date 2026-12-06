@@ -1078,6 +1078,7 @@ class GwmCloudClient:
 
     async def async_send_apac_control(
         self, identifier: VehicleIdentifier, action: str, *, security_password_hash: str,
+        run_minutes: int | None = None,
     ) -> RemoteCommandAcceptance:
         """Send an explicitly enabled APAC control once after session validation."""
         if not isinstance(action, str):
@@ -1087,6 +1088,7 @@ class GwmCloudClient:
         if self.region == REGION_ANZ:
             return await self._async_send_anz_control(
                 identifier, action, allowed=allowed, security_password_hash=security_password_hash,
+                run_minutes=run_minutes,
             )
         if (
             self.region != REGION_APAC or not allowed or type(identifier) is not VehicleIdentifier
@@ -1113,6 +1115,7 @@ class GwmCloudClient:
 
     async def _async_send_anz_control(
         self, identifier: VehicleIdentifier, action: str, *, allowed: bool, security_password_hash: str,
+        run_minutes: int | None = None,
     ) -> RemoteCommandAcceptance:
         """Send one extended ANZ control over the overseas T5 command route."""
         operation = "send_overseas_control_command"
@@ -1126,7 +1129,7 @@ class GwmCloudClient:
             # Australia and New Zealand are right-hand drive unless GWM says otherwise.
             driver_right = vehicle.rudder != "1"
         try:
-            command = OverseasControlCommand(identifier, action, driver_right)
+            command = OverseasControlCommand(identifier, action, driver_right, run_minutes)
         except ValueError:
             raise GwmRoutePolicyError(operation=operation) from None
         return await self._async_with_session_renewal(

@@ -178,9 +178,15 @@ class FrontDefrosterCommand:
 
     identifier: VehicleIdentifier = field(repr=False)
     enabled: bool
+    run_minutes: int = 15
 
     def __post_init__(self) -> None:
-        if type(self.identifier) is not VehicleIdentifier or type(self.enabled) is not bool:
+        if (
+            type(self.identifier) is not VehicleIdentifier
+            or type(self.enabled) is not bool
+            or type(self.run_minutes) is not int
+            or not 1 <= self.run_minutes <= 30
+        ):
             raise ValueError("front_defroster_command_invalid")
 
 
@@ -202,6 +208,7 @@ class OverseasControlCommand:
     identifier: VehicleIdentifier = field(repr=False)
     action: str
     driver_right: bool | None = None
+    run_minutes: int | None = None
 
     def __post_init__(self) -> None:
         from .apac_controls import overseas_control_instructions
@@ -209,7 +216,7 @@ class OverseasControlCommand:
         if type(self.identifier) is not VehicleIdentifier or self.driver_right not in (None, True, False):
             raise ValueError("overseas_control_command_invalid")
         try:
-            overseas_control_instructions(self.action, driver_right=self.driver_right)
+            overseas_control_instructions(self.action, driver_right=self.driver_right, run_minutes=self.run_minutes)
         except ValueError:
             raise ValueError("overseas_control_command_invalid") from None
 

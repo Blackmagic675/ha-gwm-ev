@@ -83,14 +83,44 @@ OVERSEAS_CONTROL_ACTIONS: frozenset[str] = frozenset(
 )
 
 
-def overseas_control_instructions(action: str, *, driver_right: bool | None = None) -> tuple[str, dict[str, object]]:
+# Run-time choices offered by the official ANZ app, in minutes.
+REMOTE_START_RUN_MINUTES: tuple[int, ...] = (10, 15, 20, 25, 30)
+COMFORT_RUN_MINUTES_RANGE: tuple[int, int] = (1, 30)
+OVERSEAS_TIMED_ACTIONS: frozenset[str] = frozenset({"remote_start", "steering_wheel_heating", "defrost_back_start"})
+
+
+def valid_run_minutes(action: str, run_minutes: int | None) -> bool:
+    """Return whether a run time is allowed for one timed action."""
+    if run_minutes is None:
+        return True
+    if type(run_minutes) is not int or action not in OVERSEAS_TIMED_ACTIONS:
+        return False
+    if action == "remote_start":
+        return run_minutes in REMOTE_START_RUN_MINUTES
+    low, high = COMFORT_RUN_MINUTES_RANGE
+    return low <= run_minutes <= high
+
+
+def overseas_control_instructions(
+    action: str, *, driver_right: bool | None = None, run_minutes: int | None = None,
+) -> tuple[str, dict[str, object]]:
     """Return the T5 instruction for an extended ANZ/EU control."""
-    if not isinstance(action, str) or action not in OVERSEAS_CONTROL_ACTIONS:
+    if not isinstance(action, str) or action not in OVERSEAS_CONTROL_ACTIONS or not valid_run_minutes(action, run_minutes):
         raise ValueError("overseas_control_invalid")
     if action in _OVERSEAS_OVERRIDES:
         instruction, parameters = _OVERSEAS_OVERRIDES[action]
-        return instruction, deepcopy(parameters)
-    return control_instructions(action, driver_right=driver_right)
+        parameters = deepcopy(parameters)
+    else:
+        instruction, parameters = control_instructions(action, driver_right=driver_right)
+    if run_minutes is not None:
+        if action == "remote_start":
+            parameters["airConditioner"]["operationTime"] = str(run_minutes)
+        elif action == "steering_wheel_heating":
+            parameters["operationTime"] = str(run_minutes)
+        elif action == "defrost_back_start":
+            # Overseas defrost run times are sent in seconds.
+            parameters["defrost"]["operationTime"] = str(run_minutes * 60)
+    return instruction, parameters
 
 
 def control_instructions(action: str, *, driver_right: bool | None = None) -> tuple[str, dict[str, object]]:
