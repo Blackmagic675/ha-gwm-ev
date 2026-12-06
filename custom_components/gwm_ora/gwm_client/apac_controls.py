@@ -86,6 +86,7 @@ OVERSEAS_CONTROL_ACTIONS: frozenset[str] = frozenset(
 # Run-time choices offered by the official ANZ app, in minutes.
 REMOTE_START_RUN_MINUTES: tuple[int, ...] = (10, 15, 20, 25, 30)
 COMFORT_RUN_MINUTES_RANGE: tuple[int, int] = (1, 30)
+REAR_DEFROST_MAX_MINUTES = 15
 OVERSEAS_TIMED_ACTIONS: frozenset[str] = frozenset({"remote_start", "steering_wheel_heating", "defrost_back_start"})
 
 
@@ -98,6 +99,8 @@ def valid_run_minutes(action: str, run_minutes: int | None) -> bool:
     if action == "remote_start":
         return run_minutes in REMOTE_START_RUN_MINUTES
     low, high = COMFORT_RUN_MINUTES_RANGE
+    if action == "defrost_back_start":
+        high = REAR_DEFROST_MAX_MINUTES
     return low <= run_minutes <= high
 
 

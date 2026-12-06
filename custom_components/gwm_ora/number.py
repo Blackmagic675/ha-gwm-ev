@@ -14,6 +14,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from . import GwmConfigEntry
 from .beantech_charging import BeanTechChargingEntity
 from .const import DOMAIN
+from .gwm_client.apac_controls import REAR_DEFROST_MAX_MINUTES
 from .entity import GwmEntity, async_call_gwm_api, setup_vehicle_entities
 
 PARALLEL_UPDATES = 0
@@ -151,12 +152,14 @@ class GwmComfortRunTimeNumber(GwmEntity, RestoreNumber):
         self._setting = setting
         self._attr_translation_key = f"{setting}_run_time"
         self._attr_unique_id = f"{vin}_{setting}_run_time"
+        # The official app limits rear demisting to 15 minutes.
+        self._attr_native_max_value = REAR_DEFROST_MAX_MINUTES if setting == "rear_defrost" else 30
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
         last = await self.async_get_last_number_data()
         value = last.native_value if last is not None else None
-        minutes = int(value) if value is not None and float(value).is_integer() and 1 <= value <= 30 else 15
+        minutes = int(value) if value is not None and float(value).is_integer() and 1 <= value <= self._attr_native_max_value else 15
         self._api.set_control_run_minutes(self.vin, self._setting, minutes)
 
     @property
@@ -165,7 +168,7 @@ class GwmComfortRunTimeNumber(GwmEntity, RestoreNumber):
         return None if value is None else float(value)
 
     async def async_set_native_value(self, value: float) -> None:
-        if not float(value).is_integer() or not 1 <= value <= 30:
-            raise HomeAssistantError("Choose a run time from 1 to 30 minutes")
+        if not float(value).is_integer() or not 1 <= value <= self._attr_native_max_value:
+            raise HomeAssistantError(f"Choose a run time from 1 to {int(self._attr_native_max_value)} minutes")
         self._api.set_control_run_minutes(self.vin, self._setting, int(value))
         self.async_write_ha_state()
