@@ -182,7 +182,7 @@ class GwmApacControlButton(GwmEntity, ButtonEntity):
         super().__init__(coordinator, vin)
         self._api = api
         self._action = action
-        if coordinator.region != "aus" and action in {"horn", "flash_lights", "horn_and_lights", "sunroof_close", "defrost_back_start", "defrost_back_stop"}:
+        if getattr(coordinator, "region", None) != "aus" and action in {"horn", "flash_lights", "horn_and_lights", "sunroof_close", "defrost_back_start", "defrost_back_stop"}:
             self._attr_entity_registry_enabled_default = False
         self._attr_translation_key = translation_key
         self._attr_unique_id = f"{vin}_{action}"

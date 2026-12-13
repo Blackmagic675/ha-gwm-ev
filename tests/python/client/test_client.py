@@ -411,6 +411,7 @@ def test_only_closed_operation_surfaces_and_typed_public_methods_exist() -> None
         "send_cabin_clean_command",
         "send_climate_command",
         "send_front_defroster_command",
+        "send_overseas_control_command",
         "send_lock_command",
         "set_charging_plan",
         "update_climate_defaults",

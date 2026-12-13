@@ -317,9 +317,13 @@
     },
     "number": {
       "climate_run_time": { "name": "空调运行时长" },
-      "charge_soc_limit": { "name": "充电上限" }
+      "charge_soc_limit": { "name": "充电上限" },
+      "steering_wheel_run_time": { "name": "方向盘加热时长" },
+      "front_defrost_run_time": { "name": "前除雾时长" },
+      "rear_defrost_run_time": { "name": "后除雾时长" }
     },
     "select": {
+      "remote_start_run_time": { "name": "远程启动时长" },
       "front_driver_seat_heater_level": { "name": "主驾驶座椅加热档位" },
       "front_passenger_seat_heater_level": { "name": "副驾驶座椅加热档位" },
       "front_driver_seat_vent_level": { "name": "主驾驶座椅通风档位" },

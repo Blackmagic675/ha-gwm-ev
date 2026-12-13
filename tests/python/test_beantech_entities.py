@@ -46,6 +46,10 @@ async def test_beantech_entities_are_registered_only_on_the_intended_platform(re
             assert sum(isinstance(entity, GwmFrontDefrosterSwitch) for entity in added) == int(not expected)
             assert sum(entity.translation_key == "defrost_front" for entity in added) == int(expected)
         new = [entity for entity in added if isinstance(entity, new_classes)]
+        if region == "aus" and setup is setup_switches:
+            # The ANZ fork adds seat, steering-wheel and rear-defrost switches over the T5 route.
+            assert len(new) == 6
+            continue
         assert len(new) == (count if expected else 0)
         assert all(entity.available == enabled for entity in new)
         coordinator.last_update_success = False
