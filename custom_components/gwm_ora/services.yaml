@@ -21,3 +21,10 @@ clear_charging_plan:
       example: "LGWTEST00XX000001"
       selector:
         text:
+
+probe_insulation:
+  fields:
+    vin:
+      required: true
+      selector:
+        text:
