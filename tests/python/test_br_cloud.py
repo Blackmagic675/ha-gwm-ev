@@ -1749,7 +1749,7 @@ async def test_br_services_route_set_and_clear_to_set_charging_plan(
     fake = SimpleNamespace(
         services=SimpleNamespace(
             has_service=lambda domain, name: False,
-            async_register=lambda domain, name, handler, schema=None, **_kwargs: handlers.__setitem__(name, handler),
+            async_register=lambda domain, name, handler, schema=None: handlers.__setitem__(name, handler),
         ),
         config_entries=hass.config_entries,
     )

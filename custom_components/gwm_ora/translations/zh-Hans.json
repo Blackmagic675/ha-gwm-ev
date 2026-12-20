@@ -383,13 +383,6 @@
     }
   },
   "services": {
-    "probe_insulation": {
-      "name": "探测电池保温（诊断）",
-      "description": "只读检查，向 GWM 澳洲服务器查询电池保温开关状态，不会改变车辆任何设置。",
-      "fields": {
-        "vin": { "name": "VIN", "description": "车辆识别代号。" }
-      }
-    },
     "set_charging_plan": {
       "name": "设置充电计划",
       "description": "设置车辆的充电计划。车辆仅在时间窗内充电；未来开始的时间窗会暂停充电直到该时刻。需要在集成选项中启用充电控制。",

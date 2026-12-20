@@ -12,7 +12,7 @@ from pathlib import Path
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
-from homeassistant.core import Event, HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import Event, HomeAssistant, ServiceCall
 from homeassistant.exceptions import (
     ConfigEntryAuthFailed,
     ConfigEntryNotReady,
@@ -196,24 +196,6 @@ def _async_register_services(hass: HomeAssistant) -> None:
     )
     hass.services.async_register(
         DOMAIN, SERVICE_CLEAR_CHARGING_PLAN, _clear_charging_plan, schema=_CLEAR_CHARGING_PLAN_SCHEMA
-    )
-
-    async def _probe_insulation(call: ServiceCall) -> ServiceResponse:
-        """Fork-only, read-only ANZ check for the battery-insulation switch status."""
-        from .insulation_probe import async_probe_insulation
-
-        api, coordinator, resolved_vin = _resolve_for_vin(call.data[ATTR_VIN])
-        if coordinator.region != "aus":
-            raise ServiceValidationError("The insulation probe is for Australian and New Zealand cars only")
-        results = await async_probe_insulation(api._cloud._client, resolved_vin, call.data[ATTR_VIN].strip())
-        return {"results": results}
-
-    hass.services.async_register(
-        DOMAIN,
-        "probe_insulation",
-        _probe_insulation,
-        schema=_CLEAR_CHARGING_PLAN_SCHEMA,
-        supports_response=SupportsResponse.ONLY,
     )
 
 

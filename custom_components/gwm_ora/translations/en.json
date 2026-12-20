@@ -383,13 +383,6 @@
     }
   },
   "services": {
-    "probe_insulation": {
-      "name": "Probe battery insulation (diagnostic)",
-      "description": "Read-only check that asks GWM's Australian servers for the battery-insulation switch status. Changes nothing on the car.",
-      "fields": {
-        "vin": { "name": "VIN", "description": "Vehicle identification number." }
-      }
-    },
     "set_charging_plan": {
       "name": "Set charging plan",
       "description": "Set the vehicle's charging schedule. The car charges only inside the window; a window that starts in the future pauses charging until then. Requires charging control in the integration options.",
