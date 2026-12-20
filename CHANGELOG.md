@@ -14,6 +14,21 @@ This project follows semantic versioning. The Marketplace installs GWM from publ
 - **Added** ANZ run-time settings matching the official app: remote start (10, 15, 20, 25 or 30 minutes) and 1–30 minute sliders for the heated steering wheel and front demist, and a 1–15 minute slider for rear demist. Values are kept locally and restored after restarts.
 - **Note** ANZ payloads reuse the Asia-Pacific contract except rear defrost, which follows the validated ANZ front-defroster shape (900-second run time). Seat and steering-wheel run times still need live ANZ confirmation.
 
+## [0.21.5] - 2026-12-17
+
+### Mainland China
+
+- **Fixed** `-101` status responses being treated as generic API failures instead of expired sessions, allowing the integration to renew once and retry the status request instead of leaving entities unavailable. Thanks to @athlon18 for contributing this fix in [PR #93](https://github.com/moryoav/ha-gwm-ev/pull/93).
+
+If you find this integration useful, please help other users find it by [starring the project on GitHub](https://github.com/moryoav/ha-gwm-ev).
+
+## [0.21.4] - 2026-12-16
+
+### All regions
+
+- **Fixed** sign-in and polling with Sentry by clearing startup tracing hooks from GWM sessions and rejecting any hooks present before sending a request ([#90](https://github.com/moryoav/ha-gwm-ev/pull/90)).
+- **Fixed** a misleading sign-in message that blamed missing or invalid regional files for other local configuration problems. The message now directs users to the Home Assistant logs.
+
 ## [0.21.3] - 2026-12-13
 
 ### Europe and Australia/New Zealand (ANZ)
